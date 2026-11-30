@@ -1,0 +1,171 @@
+<?php
+$nama_toko = "Kantinku Tekkom";
+$pajak_persen = 10.0;
+$is_buka = true;
+$jumlah_simulasi_cicilan = 3;
+ 
+$daftar_menu = [
+    "Ayam Bali Crispy"     => 18000,
+    "Ayam Balap"           => 17000,
+    "Orak Arik Magelangan" => 15000,
+    "Es Teh Manis"         => 5000
+];
+ 
+function tampilJudul($toko, $status_buka) {
+    $status = $status_buka ? "BUKA" : "TUTUP";
+    echo "<h2>{$toko} <small>({$status})</small></h2>";
+}
+ 
+function hitungSubtotal($harga, $qty) {
+    return $harga * $qty;
+}
+ 
+function hitungDiskon($total) {
+    if ($total >= 100000) {
+        return $total * 0.20;
+    } else if ($total >= 50000) {
+        return $total * 0.10;
+    } else {
+        return 0;
+    }
+}
+ 
+class KasirApp {
+    public function kategoriPesanan($qty) {
+        switch ($qty) {
+            case 1:
+                return "Porsi Single";
+            case 2:
+            case 3:
+                return "Porsi Hemat / Berdua";
+            default:
+                return ($qty > 3) ? "Pesanan Rombongan" : "Belum ada item";
+        }
+    }
+ 
+    public function formatRupiah($angka) {
+        return "Rp " . number_format($angka, 0, ',', '.');
+    }
+}
+ 
+$kasir = new KasirApp();
+$menu_dipilih = $_POST['menu'] ?? "Ayam Bali Crispy";
+$qty = isset($_POST['qty']) ? max(1, (int)$_POST['qty']) : 1;
+$ada_transaksi = ($_SERVER['REQUEST_METHOD'] === 'POST');
+ 
+$harga_satuan = $daftar_menu[$menu_dipilih] ?? 15000;
+$subtotal = hitungSubtotal($harga_satuan, $qty);
+$diskon = hitungDiskon($subtotal);
+$setelah_diskon = $subtotal - $diskon;
+$pajak = $setelah_diskon * ($pajak_persen / 100);
+$total_bayar = $setelah_diskon + $pajak;
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Kasir Sederhana - 4 Modul PHP</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 30px;
+            color: #222;
+        }
+        .container {
+            max-width: 720px;
+            margin: auto;
+            background: #fff;
+            padding: 24px;
+            border-radius: 10px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+        }
+        .form-group { margin-bottom: 14px; }
+        label { display: block; font-weight: bold; margin-bottom: 6px; }
+        select, input[type="number"] {
+            width: 100%;
+            padding: 9px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+        button {
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover { background: #1d4ed8; }
+        .box {
+            margin-top: 20px;
+            padding: 16px;
+            background: #f8fafc;
+            border-left: 4px solid #2563eb;
+            border-radius: 6px;
+        }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { border-bottom: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <?php tampilJudul($nama_toko, $is_buka); ?>
+ 
+    <form method="POST">
+        <div class="form-group">
+            <label for="menu">Pilih Menu</label>
+            <select name="menu" id="menu">
+                <?php
+                $keys = array_keys($daftar_menu);
+                for ($i = 0; $i < count($keys); $i++) {
+                    $nama_m = $keys[$i];
+                    $harga_m = $daftar_menu[$nama_m];
+                    $selected = ($nama_m === $menu_dipilih) ? "selected" : "";
+                    echo "<option value=\"{$nama_m}\" {$selected}>{$nama_m} - " . $kasir->formatRupiah($harga_m) . "</option>";
+                }
+                ?>
+            </select>
+        </div>
+ 
+        <div class="form-group">
+            <label for="qty">Jumlah Porsi</label>
+            <input type="number" name="qty" id="qty" min="1" value="<?= $qty ?>">
+        </div>
+ 
+        <button type="submit">Hitung Tagihan</button>
+    </form>
+ 
+    <?php if ($ada_transaksi): ?>
+        <div class="box">
+            <h3>Ringkasan Pesanan</h3>
+            <p><strong>Item:</strong> <?= htmlspecialchars($menu_dipilih) ?> (<?= $qty ?>x)</p>
+            <p><strong>Kategori:</strong> <?= $kasir->kategoriPesanan($qty) ?></p>
+            <p><strong>Subtotal:</strong> <?= $kasir->formatRupiah($subtotal) ?></p>
+            <p><strong>Diskon:</strong> -<?= $kasir->formatRupiah($diskon) ?></p>
+            <p><strong>PPN (<?= $pajak_persen ?>%):</strong> <?= $kasir->formatRupiah($pajak) ?></p>
+            <p><strong>Total Bayar:</strong> <strong><?= $kasir->formatRupiah($total_bayar) ?></strong></p>
+ 
+            <h4>Simulasi Cicilan <?= $jumlah_simulasi_cicilan ?>x</h4>
+            <table>
+                <tr>
+                    <th>Termin Ke-</th>
+                    <th>Nominal</th>
+                </tr>
+                <?php
+                $termin = 1;
+                $cicilan_per_termin = $total_bayar / $jumlah_simulasi_cicilan;
+                while ($termin <= $jumlah_simulasi_cicilan) {
+                    echo "<tr><td>Termin {$termin}</td><td>" . $kasir->formatRupiah($cicilan_per_termin) . "</td></tr>";
+                    $termin++;
+                }
+                ?>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>
+</body>
+</html>
